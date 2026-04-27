@@ -1,0 +1,1330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SERS — AI Smart Emergency Response System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Syne:wght@600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:       #ffffff;
+  --surface:  #f8f9fb;
+  --raised:   #f1f3f6;
+  --hover:    #e8edf3;
+  --border:   rgba(0,0,0,.08);
+  --border-s: rgba(0,0,0,.15);
+
+  --text:     #1a1d23;
+  --muted:    #6b7587;
+  --dim:      #b0bac8;
+
+  --red:      #e03030;
+  --red-bg:   rgba(224,48,48,.08);
+  --red-br:   rgba(224,48,48,.2);
+
+  --amber:    #d98c00;
+  --amber-bg: rgba(217,140,0,.08);
+  --amber-br: rgba(217,140,0,.2);
+
+  --green:    #12a97c;
+  --green-bg: rgba(18,169,124,.08);
+  --green-br: rgba(18,169,124,.2);
+
+  --blue:     #2d8fe0;
+  --blue-bg:  rgba(45,143,224,.08);
+  --blue-br:  rgba(45,143,224,.2);
+
+  --fn: 'Plus Jakarta Sans', sans-serif;
+  --fd: 'Syne', sans-serif;
+  --fm: 'JetBrains Mono', monospace;
+  --r:  10px;
+  --r-sm: 6px;
+}
+
+html, body { height: 100%; background: #ffffff; color: var(--text); font-family: var(--fn); font-size: 13px; line-height: 1.5; overflow: hidden; }
+
+/* ── LAYOUT ─────────────────────────── */
+.shell { display: flex; height: 100vh; width: 100vw; overflow: hidden; }
+
+/* ── SIDEBAR ────────────────────────── */
+.sidebar {
+  width: 220px; flex-shrink: 0;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.sb-logo {
+  padding: 20px 18px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 10px;
+}
+.sb-logo-mark {
+  width: 30px; height: 30px; border-radius: 8px;
+  background: var(--red); display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  position: relative;
+  box-shadow: 0 0 0 0 rgba(224,48,48,.4);
+  animation: logo-pulse 2.5s ease-in-out infinite;
+}
+@keyframes logo-pulse {
+  0%,100% { box-shadow: 0 0 0 0 rgba(224,48,48,.35); }
+  50%      { box-shadow: 0 0 0 7px rgba(224,48,48,.0); }
+}
+.sb-logo-mark svg { width: 16px; height: 16px; fill: white; }
+.sb-logo-text strong { font-family: var(--fd); font-size: 15px; font-weight: 700; letter-spacing: .02em; color: var(--text); }
+.sb-logo-text span { display: block; font-size: 10px; color: var(--muted); margin-top: 1px; letter-spacing: .01em; }
+
+.sb-section { padding: 18px 10px 6px; }
+.sb-label { font-size: 10px; font-weight: 600; color: var(--dim); letter-spacing: .1em; text-transform: uppercase; padding: 0 8px 8px; }
+
+.sb-item {
+  display: flex; align-items: center; gap: 9px;
+  padding: 8px 10px; border-radius: var(--r-sm);
+  cursor: pointer; transition: background .15s;
+  color: var(--muted); font-size: 13px; font-weight: 500;
+  position: relative;
+}
+.sb-item:hover { background: var(--hover); color: var(--text); }
+.sb-item.active { background: var(--red-bg); color: var(--red); }
+.sb-item svg { width: 15px; height: 15px; flex-shrink: 0; }
+.sb-badge {
+  margin-left: auto; font-family: var(--fm); font-size: 10px;
+  padding: 1px 6px; border-radius: 20px;
+  background: var(--red-bg); color: var(--red); border: 1px solid var(--red-br);
+}
+.sb-badge.green { background: var(--green-bg); color: var(--green); border-color: var(--green-br); }
+.sb-badge.amber { background: var(--amber-bg); color: var(--amber); border-color: var(--amber-br); }
+
+.sb-footer {
+  margin-top: auto; padding: 14px; border-top: 1px solid var(--border);
+}
+.sb-user { display: flex; align-items: center; gap: 9px; }
+.sb-avatar {
+  width: 30px; height: 30px; border-radius: 50%;
+  background: linear-gradient(135deg, #4a6fa5, #6b8fc7);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 600; color: #fff;
+  flex-shrink: 0;
+}
+.sb-user-info strong { font-size: 12px; font-weight: 600; color: var(--text); display: block; }
+.sb-user-info span { font-size: 11px; color: var(--muted); }
+
+/* ── MAIN ───────────────────────────── */
+.main { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+
+/* TOPBAR */
+.topbar {
+  padding: 14px 24px; background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 16px; flex-shrink: 0;
+}
+.topbar-title { font-family: var(--fd); font-size: 16px; font-weight: 700; color: var(--text); }
+.topbar-pill {
+  display: flex; align-items: center; gap: 6px;
+  background: var(--red-bg); border: 1px solid var(--red-br);
+  border-radius: 20px; padding: 4px 10px;
+}
+.live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--red); animation: blink 1.4s ease-in-out infinite; }
+@keyframes blink { 0%,100%{opacity:1}50%{opacity:.2} }
+.topbar-pill span { font-size: 11px; font-weight: 600; color: var(--red); letter-spacing: .04em; }
+.topbar-clock { font-family: var(--fm); font-size: 12px; color: var(--muted); }
+.ml-auto { margin-left: auto; }
+.btn {
+  padding: 7px 14px; border-radius: var(--r-sm); cursor: pointer;
+  font-family: var(--fn); font-size: 12px; font-weight: 600;
+  border: 1px solid var(--border-s); background: var(--bg);
+  color: var(--text); transition: all .15s; letter-spacing: .01em;
+}
+.btn:hover { background: var(--hover); border-color: rgba(0,0,0,.22); }
+.btn-red { background: var(--red); border-color: var(--red); color: white; }
+.btn-red:hover { background: #c02020; border-color: #c02020; }
+
+/* ALERT BAR */
+.alertbar {
+  background: rgba(224,48,48,.06);
+  border-bottom: 1px solid rgba(224,48,48,.16);
+  padding: 9px 24px; display: flex; align-items: center; gap: 12px;
+  flex-shrink: 0; display: none;
+}
+.alert-tag {
+  background: var(--red); color: white; font-family: var(--fd);
+  font-size: 9px; font-weight: 700; padding: 3px 8px; border-radius: 4px;
+  letter-spacing: .12em; white-space: nowrap;
+}
+.alert-msg { font-family: var(--fm); font-size: 11px; color: #9a1c1c; }
+.alert-close { margin-left: auto; color: var(--muted); cursor: pointer; font-size: 16px; line-height: 1; opacity: .7; }
+.alert-close:hover { opacity: 1; }
+
+/* CONTENT WRAPPER & VIEW SWITCHING */
+.content-wrapper { flex: 1; overflow: hidden; display: flex; flex-direction: column; background: var(--bg); }
+.view-section { 
+  display: none; 
+  flex-direction: column; 
+  flex: 1; 
+  overflow-y: auto; 
+  padding: 20px 24px; 
+  gap: 16px; 
+}
+.view-section.active-view { display: flex; }
+.view-section::-webkit-scrollbar { width: 4px; }
+.view-section::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 2px; }
+
+/* STAT ROW */
+.stats { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; flex-shrink: 0; }
+.stat {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--r); padding: 18px 20px;
+  display: flex; flex-direction: column; gap: 6px; position: relative; overflow: hidden;
+  transition: border-color .2s, box-shadow .2s;
+}
+.stat:hover { border-color: var(--border-s); box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+.stat::after {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  border-radius: var(--r) var(--r) 0 0;
+}
+.stat.s-red::after   { background: var(--red); }
+.stat.s-amber::after { background: var(--amber); }
+.stat.s-green::after { background: var(--green); }
+.stat.s-blue::after  { background: var(--blue); }
+.stat-lbl { font-size: 11px; color: var(--muted); font-weight: 500; letter-spacing: .01em; }
+.stat-val { font-family: var(--fd); font-size: 30px; font-weight: 700; line-height: 1; color: var(--text); }
+.stat-val small { font-size: 16px; color: var(--muted); font-family: var(--fn); font-weight: 400; }
+.stat-meta { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 4px; }
+.delta { font-weight: 600; }
+.delta.up   { color: var(--red); }
+.delta.down { color: var(--green); }
+
+/* MID ROW */
+.mid { display: grid; grid-template-columns: 1fr 320px; gap: 12px; flex: 1; min-height: 0; }
+
+/* CARD */
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--r); overflow: hidden; display: flex; flex-direction: column;
+}
+.card-head {
+  padding: 14px 18px; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+  background: var(--bg);
+}
+.card-title { font-size: 13px; font-weight: 600; color: var(--text); letter-spacing: .01em; }
+.card-body { flex: 1; overflow: hidden; padding: 18px; }
+
+/* TAG */
+.tag {
+  font-family: var(--fm); font-size: 10px; padding: 3px 8px; border-radius: 4px;
+  font-weight: 500; letter-spacing: .03em; border: 1px solid;
+}
+.tag-red   { background: var(--red-bg);   color: var(--red);   border-color: var(--red-br); }
+.tag-amber { background: var(--amber-bg); color: var(--amber); border-color: var(--amber-br); }
+.tag-green { background: var(--green-bg); color: var(--green); border-color: var(--green-br); }
+.tag-blue  { background: var(--blue-bg);  color: var(--blue);  border-color: var(--blue-br); }
+.tag-dim   { background: rgba(0,0,0,.04); color: var(--muted); border-color: var(--border-s); }
+
+/* MAP */
+.map-wrap { position: relative; flex: 1; min-height: 300px; padding: 0; }
+#mapCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; }
+.map-legend {
+  position: absolute; bottom: 14px; left: 14px;
+  background: rgba(255,255,255,.92); backdrop-filter: blur(8px);
+  border: 1px solid var(--border); border-radius: var(--r-sm);
+  padding: 10px 14px; display: flex; flex-direction: column; gap: 6px;
+  box-shadow: 0 2px 10px rgba(0,0,0,.08);
+}
+.legend-row { display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--muted); }
+.legend-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.map-controls {
+  position: absolute; top: 14px; right: 14px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.map-ctrl-btn {
+  width: 30px; height: 30px; border-radius: var(--r-sm);
+  background: rgba(255,255,255,.92); backdrop-filter: blur(8px);
+  border: 1px solid var(--border); color: var(--muted);
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+  font-size: 14px; transition: all .15s; box-shadow: 0 1px 6px rgba(0,0,0,.07);
+}
+.map-ctrl-btn:hover { background: var(--bg); color: var(--text); }
+
+/* RIGHT COLUMN */
+.right-col { display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+
+/* INCIDENT LIST */
+.inc-list { overflow-y: auto; flex: 1; min-height: 250px; padding: 0; }
+.inc-list::-webkit-scrollbar { width: 3px; }
+.inc-list::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 2px; }
+
+.inc-item {
+  padding: 12px 18px; border-bottom: 1px solid var(--border);
+  cursor: pointer; transition: background .12s;
+  display: flex; gap: 12px; align-items: flex-start;
+}
+.inc-item:hover { background: var(--hover); }
+.inc-item.sel { background: var(--red-bg); border-left: 3px solid var(--red); padding-left: 15px; }
+.inc-item:last-child { border-bottom: none; }
+
+.inc-sev-dot {
+  width: 7px; height: 7px; border-radius: 50%; margin-top: 5px; flex-shrink: 0;
+}
+.sev-critical { background: var(--red); box-shadow: 0 0 0 3px rgba(224,48,48,.15); }
+.sev-high     { background: #e89000; }
+.sev-medium   { background: #d4a017; }
+.sev-low      { background: var(--green); }
+
+.inc-info { flex: 1; min-width: 0; }
+.inc-name { font-size: 12px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inc-loc  { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.inc-time { font-family: var(--fm); font-size: 10px; color: var(--dim); margin-top: 4px; }
+.inc-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+
+/* AI SCORE PANEL */
+.score-body { padding: 20px 18px; display: flex; flex-direction: column; gap: 16px; }
+.score-ring-wrap { display: flex; align-items: center; gap: 18px; }
+.ring-container { position: relative; width: 76px; height: 76px; flex-shrink: 0; }
+.ring-label { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+.ring-num { font-family: var(--fd); font-size: 20px; font-weight: 700; color: var(--text); }
+.ring-sub { font-size: 9px; color: var(--muted); letter-spacing: .04em; }
+.score-detail { flex: 1; }
+.score-title { font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+.score-type  { font-size: 11px; color: var(--muted); }
+
+.factors { display: flex; flex-direction: column; gap: 10px; }
+.factor { display: flex; flex-direction: column; gap: 5px; }
+.factor-head { display: flex; justify-content: space-between; align-items: center; }
+.factor-name { font-size: 11px; color: var(--muted); }
+.factor-pct  { font-family: var(--fm); font-size: 10px; color: var(--text); }
+.bar-track { height: 3px; background: var(--hover); border-radius: 2px; overflow: hidden; }
+.bar-fill  { height: 100%; border-radius: 2px; transition: width 1.4s cubic-bezier(.4,0,.2,1); }
+
+/* RESOURCES */
+.res-body { padding: 14px 18px; display: flex; flex-direction: column; gap: 12px; }
+.res-item { display: flex; align-items: center; gap: 12px; }
+.res-icon {
+  width: 34px; height: 34px; border-radius: 8px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; font-size: 15px;
+}
+.res-info { flex: 1; min-width: 0; }
+.res-name-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+.res-name { font-size: 12px; font-weight: 500; color: var(--text); }
+.res-count { font-family: var(--fm); font-size: 11px; color: var(--muted); }
+.bar-track.thick { height: 4px; }
+.bar-red   { background: var(--red); }
+.bar-amber { background: #e89000; }
+.bar-green { background: var(--green); }
+.bar-blue  { background: var(--blue); }
+
+/* BOTTOM ROW */
+.bottom { display: grid; grid-template-columns: 1fr 320px; gap: 12px; flex-shrink: 0; }
+
+/* TIMELINE */
+.timeline-body { padding: 16px 18px 12px; display: flex; flex-direction: column; gap: 10px; }
+.tl-chart { display: flex; align-items: flex-end; gap: 5px; height: 56px; }
+.tl-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; }
+.tl-col:hover .tl-bar { opacity: .65; }
+.tl-bar { width: 100%; border-radius: 3px 3px 0 0; transition: opacity .15s; }
+.tl-lbl { font-family: var(--fm); font-size: 9px; color: var(--dim); }
+.tl-meta { display: flex; justify-content: space-between; }
+.tl-meta-txt { font-size: 11px; color: var(--muted); }
+
+/* DISPATCH */
+.dispatch-body { padding: 12px 18px; display: flex; flex-direction: column; gap: 8px; }
+.disp-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 12px; border-radius: var(--r-sm);
+  background: var(--bg); border: 1px solid var(--border);
+  cursor: pointer; transition: all .15s;
+}
+.disp-item:hover { border-color: var(--border-s); background: var(--hover); }
+.disp-item.en { border-color: var(--green-br); background: var(--green-bg); }
+.disp-avatar {
+  width: 28px; height: 28px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0;
+}
+.disp-info { flex: 1; min-width: 0; }
+.disp-name   { font-size: 12px; font-weight: 600; color: var(--text); }
+.disp-status { font-size: 10px; color: var(--muted); margin-top: 1px; }
+.disp-btn {
+  font-family: var(--fm); font-size: 10px; padding: 4px 10px; border-radius: 4px;
+  border: 1px solid; cursor: pointer; font-weight: 500; transition: all .15s; white-space: nowrap;
+}
+.disp-btn.send { border-color: var(--blue-br); background: var(--blue-bg); color: var(--blue); }
+.disp-btn.send:hover { background: rgba(45,143,224,.15); }
+.disp-btn.done { border-color: var(--green-br); background: var(--green-bg); color: var(--green); cursor: default; }
+
+/* ── MODAL STYLES ── */
+.modal-overlay {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.5); backdrop-filter: blur(3px);
+  display: none; align-items: center; justify-content: center; z-index: 1000;
+}
+.modal-box {
+  background: var(--bg); border-radius: var(--r); width: 480px; max-width: 95%;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.2); overflow: hidden;
+  animation: slideDown 0.3s ease-out; display: flex; flex-direction: column;
+}
+@keyframes slideDown { 
+  from { transform: translateY(-20px); opacity: 0; } 
+  to { transform: translateY(0); opacity: 1; } 
+}
+.modal-header {
+  padding: 16px 20px; border-bottom: 1px solid var(--border); 
+  display: flex; justify-content: space-between; align-items: center; 
+  background: var(--surface);
+}
+.modal-header h3 { font-family: var(--fd); font-size: 15px; color: var(--text); }
+.modal-close { font-size: 22px; cursor: pointer; color: var(--muted); line-height: 1; }
+.modal-close:hover { color: var(--red); }
+.modal-body { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-group label { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.form-group input, .form-group select {
+  padding: 10px 12px; border: 1px solid var(--border-s); border-radius: var(--r-sm);
+  font-family: var(--fn); font-size: 13px; color: var(--text); outline: none; transition: border-color 0.2s; width: 100%;
+}
+.form-group input:focus, .form-group select:focus { border-color: var(--blue); }
+
+/* GPS & Map Picker */
+.input-with-btn { display: flex; gap: 8px; }
+.input-with-btn input { flex: 1; }
+.btn-gps { 
+  padding: 0 12px; border-radius: var(--r-sm); font-size: 11px; font-weight: 600; cursor: pointer;
+  background: var(--blue-bg); border: 1px solid var(--blue-br); color: var(--blue); transition: all 0.15s; white-space: nowrap;
+}
+.btn-gps:hover { background: rgba(45,143,224,.15); }
+.btn-gps.loading { opacity: 0.7; cursor: wait; pointer-events: none; }
+.btn-gps.success { background: var(--green-bg); border-color: var(--green-br); color: var(--green); }
+
+/* The Leaflet Map Container inside the Modal */
+#modalMap { 
+  height: 200px; width: 100%; border-radius: var(--r-sm); 
+  border: 1px solid var(--border-s); margin-top: 4px; z-index: 1;
+}
+
+.modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px; }
+
+/* ── DATA TABLE STYLES (Live Incidents Tab) ── */
+.data-table { width: 100%; border-collapse: collapse; text-align: left; }
+.data-table th { 
+  padding: 12px 18px; background: var(--surface); color: var(--muted); 
+  font-size: 11px; font-weight: 600; text-transform: uppercase; 
+  letter-spacing: .05em; border-bottom: 1px solid var(--border); 
+  position: sticky; top: 0; z-index: 10;
+}
+.data-table td { padding: 14px 18px; border-bottom: 1px solid var(--border); font-size: 13px; color: var(--text); }
+.data-table tr:hover td { background: var(--hover); }
+.data-table tr:last-child td { border-bottom: none; }
+.status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+.status-active { background: var(--red); box-shadow: 0 0 0 3px rgba(224,48,48,.15); }
+.btn-sm { padding: 4px 10px; font-size: 11px; font-weight: 600; font-family: var(--fn); border-radius: 4px; border: 1px solid var(--border-s); background: var(--bg); color: var(--text); cursor: pointer; transition: all 0.15s; }
+.btn-sm:hover { background: var(--hover); }
+
+/* ── RESPONSIVE FIXES ── */
+@media (max-width: 1024px) {
+  .shell { flex-direction: column; height: auto; overflow: visible; }
+  body, html { height: auto; overflow: auto; }
+  .sidebar { width: 100%; height: auto; border-right: none; border-bottom: 1px solid var(--border); flex-direction: row; flex-wrap: wrap; justify-content: center; padding-bottom: 15px;}
+  .sb-section { flex: 1; min-width: 150px; }
+  .sb-logo { width: 100%; justify-content: center; border-bottom: none; }
+  .mid { grid-template-columns: 1fr; }
+  .mid > div { grid-template-columns: 1fr; }
+  .bottom { grid-template-columns: 1fr; }
+  .view-section { overflow-y: visible; }
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  .topbar { flex-wrap: wrap; }
+}
+
+@media (max-width: 600px) {
+  .stats { grid-template-columns: 1fr; }
+  .topbar { flex-direction: column; align-items: flex-start; }
+  .ml-auto { margin-left: 0; width: 100%; display: flex; justify-content: space-between; margin-top: 10px; }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <aside class="sidebar">
+    <div class="sb-logo">
+      <div class="sb-logo-mark">
+        <svg viewBox="0 0 24 24"><path d="M12 2L3 7v5c0 5.25 3.75 10.15 9 11.25C17.25 22.15 21 17.25 21 12V7L12 2z"/></svg>
+      </div>
+      <div class="sb-logo-text">
+        <strong>SERS</strong>
+        <span>Emergency Response AI</span>
+      </div>
+    </div>
+
+    <div class="sb-section">
+      <div class="sb-label">Operations</div>
+      <div class="sb-item active" data-view="Dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        Dashboard
+        <span class="sb-badge">12</span>
+      </div>
+      <div class="sb-item" data-view="Live Incidents">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M2 12h3M19 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12"/></svg>
+        Live Incidents
+        <span class="sb-badge">4</span>
+      </div>
+      <div class="sb-item" data-view="Map View">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        Map View
+      </div>
+      <div class="sb-item" data-view="Resources">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Resources
+        <span class="sb-badge amber">67%</span>
+      </div>
+    </div>
+
+    <div class="sb-section">
+      <div class="sb-label">Intelligence</div>
+      <div class="sb-item" data-view="AI Predictions">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        AI Predictions
+      </div>
+      <div class="sb-item" data-view="Reports">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
+        Reports
+      </div>
+      <div class="sb-item" data-view="Alerts">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M22 17H2a3 3 0 0 0 3-3V9a7 7 0 0 1 14 0v5a3 3 0 0 0 3 3z"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        Alerts
+        <span class="sb-badge">3</span>
+      </div>
+    </div>
+
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <div class="topbar-title" id="topbarTitle">Dashboard</div>
+      <div class="topbar-pill">
+        <div class="live-dot"></div>
+        <span>LIVE</span>
+      </div>
+      <div class="topbar-clock" id="clock">—</div>
+      <div class="ml-auto" style="display:flex;gap:8px">
+        <button class="btn" id="exportBtn">↓ Export</button>
+        <button class="btn btn-red" onclick="openModal()">+ Report Incident</button>
+      </div>
+    </div>
+
+    <div class="alertbar" id="alertbar">
+      <div class="alert-tag">CRITICAL</div>
+      <div class="alert-msg" id="alertmsg">Major flooding detected — Zone 4, Indore South  ·  AI Severity: 8.7/10  ·  3 units en route</div>
+      <div class="alert-close" id="closeAlertBtn">×</div>
+    </div>
+
+    <div class="content-wrapper" id="mainContentArea">
+
+      <div id="view-Dashboard" class="view-section active-view">
+        <div class="stats">
+          <div class="stat s-red">
+            <div class="stat-lbl">Active Incidents</div>
+            <div class="stat-val" id="statInc">13</div>
+            <div class="stat-meta"><span class="delta up">↑ +3</span> in last hour</div>
+          </div>
+          <div class="stat s-amber">
+            <div class="stat-lbl">Units Deployed</div>
+            <div class="stat-val">8 <small>/ 12</small></div>
+            <div class="stat-meta"><span class="delta up">67%</span> capacity used</div>
+          </div>
+          <div class="stat s-green">
+            <div class="stat-lbl">AI Accuracy</div>
+            <div class="stat-val">94<small>%</small></div>
+            <div class="stat-meta"><span class="delta down">↑ +2%</span> vs baseline</div>
+          </div>
+          <div class="stat s-blue">
+            <div class="stat-lbl">Avg Response Time</div>
+            <div class="stat-val">4.2<small>m</small></div>
+            <div class="stat-meta"><span class="delta down">↓ 38s</span> faster than avg</div>
+          </div>
+        </div>
+
+        <div class="mid">
+          <div style="display:grid;grid-template-columns:1fr;gap:12px;min-height:0">
+            <div class="card" style="min-height: 400px;">
+              <div class="card-head">
+                <div class="card-title">Incident Map — Madhya Pradesh</div>
+                <div style="display:flex;gap:6px; flex-wrap: wrap;">
+                  <span class="tag tag-red">4 Critical</span>
+                  <span class="tag tag-amber">5 High</span>
+                  <span class="tag tag-green">3 Low</span>
+                </div>
+              </div>
+              <div class="card-body map-wrap">
+                <canvas id="mapCanvas"></canvas>
+                <div class="map-legend">
+                  <div class="legend-row"><div class="legend-dot" style="background:var(--red)"></div>Critical</div>
+                  <div class="legend-row"><div class="legend-dot" style="background:#e89000"></div>High</div>
+                  <div class="legend-row"><div class="legend-dot" style="background:#d4a017"></div>Medium</div>
+                  <div class="legend-row"><div class="legend-dot" style="background:var(--green)"></div>Low</div>
+                </div>
+                <div class="map-controls">
+                  <div class="map-ctrl-btn" id="zoomIn">+</div>
+                  <div class="map-ctrl-btn" id="zoomOut">−</div>
+                  <div class="map-ctrl-btn" id="zoomReset">⊙</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div class="card-title">Incident Feed</div>
+                <span class="tag tag-red" id="feedCount">13 Active</span>
+              </div>
+              <div class="card-body inc-list" id="incList"></div>
+            </div>
+          </div>
+
+          <div class="right-col">
+            <div class="card" style="flex-shrink:0">
+              <div class="card-head">
+                <div class="card-title">AI Severity Score</div>
+                <span class="tag tag-red">CRITICAL</span>
+              </div>
+              <div class="score-body">
+                <div class="score-ring-wrap">
+                  <div class="ring-container">
+                    <svg width="76" height="76" viewBox="0 0 76 76">
+                      <circle cx="38" cy="38" r="30" fill="none" stroke="var(--hover)" stroke-width="6"/>
+                      <circle id="scoreArc" cx="38" cy="38" r="30" fill="none" stroke="var(--red)" stroke-width="6"
+                        stroke-dasharray="188.5" stroke-dashoffset="24" stroke-linecap="round"
+                        transform="rotate(-90 38 38)" style="transition:stroke-dashoffset 1.5s ease"/>
+                    </svg>
+                    <div class="ring-label">
+                      <div class="ring-num">8.7</div>
+                      <div class="ring-sub">/10</div>
+                    </div>
+                  </div>
+                  <div class="score-detail">
+                    <div class="score-title">Zone 4 Flooding</div>
+                    <div class="score-type" style="margin-bottom:8px">Indore South · Flood</div>
+                    <div style="display:flex;flex-wrap:wrap;gap:4px">
+                      <span class="tag tag-red" style="font-size:9px">Evacuation</span>
+                      <span class="tag tag-amber" style="font-size:9px">Infra Risk</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="factors">
+                  <div class="factor">
+                    <div class="factor-head">
+                      <span class="factor-name">Rainfall Intensity</span>
+                      <span class="factor-pct">88%</span>
+                    </div>
+                    <div class="bar-track"><div class="bar-fill bar-red" style="width:0%" data-w="88%"></div></div>
+                  </div>
+                  <div class="factor">
+                    <div class="factor-head">
+                      <span class="factor-name">Population Density</span>
+                      <span class="factor-pct">72%</span>
+                    </div>
+                    <div class="bar-track"><div class="bar-fill bar-amber" style="width:0%" data-w="72%"></div></div>
+                  </div>
+                  <div class="factor">
+                    <div class="factor-head">
+                      <span class="factor-name">Road Accessibility</span>
+                      <span class="factor-pct">45%</span>
+                    </div>
+                    <div class="bar-track"><div class="bar-fill" style="width:0%;background:#d4a017" data-w="45%"></div></div>
+                  </div>
+                  <div class="factor">
+                    <div class="factor-head">
+                      <span class="factor-name">Medical Proximity</span>
+                      <span class="factor-pct">60%</span>
+                    </div>
+                    <div class="bar-track"><div class="bar-fill bar-green" style="width:0%" data-w="60%"></div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card" style="flex:1;overflow:hidden">
+              <div class="card-head">
+                <div class="card-title">Resource Allocation</div>
+                <span class="tag tag-amber">67% Capacity</span>
+              </div>
+              <div class="res-body">
+                <div class="res-item">
+                  <div class="res-icon" style="background:rgba(224,48,48,.1)">🚑</div>
+                  <div class="res-info">
+                    <div class="res-name-row"><span class="res-name">Ambulances</span><span class="res-count">9 / 12</span></div>
+                    <div class="bar-track thick"><div class="bar-fill bar-amber" style="width:0%" data-w="75%"></div></div>
+                  </div>
+                </div>
+                <div class="res-item">
+                  <div class="res-icon" style="background:rgba(217,140,0,.1)">🚒</div>
+                  <div class="res-info">
+                    <div class="res-name-row"><span class="res-name">Fire Units</span><span class="res-count">9 / 10</span></div>
+                    <div class="bar-track thick"><div class="bar-fill bar-red" style="width:0%" data-w="90%"></div></div>
+                  </div>
+                </div>
+                <div class="res-item">
+                  <div class="res-icon" style="background:rgba(45,143,224,.1)">🚁</div>
+                  <div class="res-info">
+                    <div class="res-name-row"><span class="res-name">Helicopters</span><span class="res-count">2 / 4</span></div>
+                    <div class="bar-track thick"><div class="bar-fill bar-blue" style="width:0%" data-w="50%"></div></div>
+                  </div>
+                </div>
+                <div class="res-item">
+                  <div class="res-icon" style="background:rgba(18,169,124,.1)">👮</div>
+                  <div class="res-info">
+                    <div class="res-name-row"><span class="res-name">Police Units</span><span class="res-count">8 / 20</span></div>
+                    <div class="bar-track thick"><div class="bar-fill bar-green" style="width:0%" data-w="40%"></div></div>
+                  </div>
+                </div>
+                <div class="res-item">
+                  <div class="res-icon" style="background:rgba(217,140,0,.08)">⛑️</div>
+                  <div class="res-info">
+                    <div class="res-name-row"><span class="res-name">Medical Teams</span><span class="res-count">13 / 20</span></div>
+                    <div class="bar-track thick"><div class="bar-fill bar-amber" style="width:0%" data-w="65%"></div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bottom">
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">24-Hour Incident Volume</div>
+              <span class="tag tag-blue">Peak: 14:00 – 17:00</span>
+            </div>
+            <div class="timeline-body">
+              <div class="tl-chart" id="tlChart"></div>
+              <div class="tl-meta">
+                <div class="tl-meta-txt">Showing today's incident frequency across all zones</div>
+                <div class="tl-meta-txt" style="color:var(--muted)">Highest: 11 incidents at 18:00</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">Quick Dispatch</div>
+              <span class="tag tag-dim">8 Available</span>
+            </div>
+            <div class="dispatch-body">
+              <div class="disp-item">
+                <div class="disp-avatar" style="background:rgba(224,48,48,.1)">🚑</div>
+                <div class="disp-info">
+                  <div class="disp-name">Ambulance Unit 3</div>
+                  <div class="disp-status">Indore HQ · 2.1 km away</div>
+                </div>
+                <div class="disp-btn send" onclick="dispatch(this)">Dispatch</div>
+              </div>
+              <div class="disp-item en">
+                <div class="disp-avatar" style="background:rgba(18,169,124,.12)">🚒</div>
+                <div class="disp-info">
+                  <div class="disp-name">Fire Engine F-07</div>
+                  <div class="disp-status">En route — Zone 4</div>
+                </div>
+                <div class="disp-btn done">En Route</div>
+              </div>
+              <div class="disp-item">
+                <div class="disp-avatar" style="background:rgba(45,143,224,.1)">🚁</div>
+                <div class="disp-info">
+                  <div class="disp-name">Air Unit Alpha</div>
+                  <div class="disp-status">Base Camp · Ready</div>
+                </div>
+                <div class="disp-btn send" onclick="dispatch(this)">Dispatch</div>
+              </div>
+              <div class="disp-item">
+                <div class="disp-avatar" style="background:rgba(18,169,124,.1)">👮</div>
+                <div class="disp-info">
+                  <div class="disp-name">Police Team P-2</div>
+                  <div class="disp-status">Sector 5 · Standby</div>
+                </div>
+                <div class="disp-btn send" onclick="dispatch(this)">Dispatch</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="view-Live-Incidents" class="view-section">
+        <div class="card" style="flex: 1;">
+          <div class="card-head">
+             <div class="card-title">Live Incidents Pipeline</div>
+             <span class="tag tag-red" id="livePipelineCount">13 Total</span>
+          </div>
+          <div class="card-body" style="padding: 0; overflow-y: auto;">
+             <table class="data-table">
+               <thead>
+                 <tr>
+                   <th>Status</th>
+                   <th>Incident Name</th>
+                   <th>Location</th>
+                   <th>Severity</th>
+                   <th>Time Reported</th>
+                   <th>Action</th>
+                 </tr>
+               </thead>
+               <tbody id="liveIncidentsBody">
+                 </tbody>
+             </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="view-Map-View" class="view-section">
+        <div class="card" style="flex: 1; display: flex; flex-direction: column;">
+          <div class="card-head">
+             <div class="card-title">Full Screen Geographic Intelligence</div>
+          </div>
+          <div class="card-body" style="padding: 0;">
+            <iframe 
+              src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3725539.026727282!2d76.10306121757813!3d23.955562725227364!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3962fcad1b410ddb%3A0x96ec4da356240f4!2sMadhya%20Pradesh!5e0!3m2!1sen!2sin!4v1700000000000!5m2!1sen!2sin" 
+              width="100%" 
+              height="100%" 
+              style="border:0; min-height: 500px;" 
+              allowfullscreen="" 
+              loading="lazy" 
+              referrerpolicy="no-referrer-when-downgrade">
+            </iframe>
+          </div>
+        </div>
+      </div>
+
+      <div id="view-Resources" class="view-section">
+        <div class="card"><div class="card-head"><div class="card-title">Resource & Unit Management</div></div><div class="card-body"><h2 style="color: var(--muted); font-weight: 500;">Fleet Management</h2><p style="color: var(--dim); margin-top: 10px;">Manage ambulances, fire engines, helicopters, and personnel here.</p></div></div>
+      </div>
+      <div id="view-AI-Predictions" class="view-section">
+        <div class="card"><div class="card-head"><div class="card-title">Predictive Threat Models</div></div><div class="card-body"><h2 style="color: var(--muted); font-weight: 500;">AI Forecasting Engine</h2><p style="color: var(--dim); margin-top: 10px;">Show potential future incidents based on weather and historical data.</p></div></div>
+      </div>
+      <div id="view-Reports" class="view-section">
+        <div class="card"><div class="card-head"><div class="card-title">System Activity Reports</div></div><div class="card-body"><h2 style="color: var(--muted); font-weight: 500;">Export & Analytics</h2><p style="color: var(--dim); margin-top: 10px;">Generate daily or weekly PDF summaries of all emergency responses.</p></div></div>
+      </div>
+      <div id="view-Alerts" class="view-section">
+        <div class="card"><div class="card-head"><div class="card-title">Push Notifications & Triggers</div></div><div class="card-body"><h2 style="color: var(--muted); font-weight: 500;">Alert Log</h2><p style="color: var(--dim); margin-top: 10px;">View the history of all critical pings and broadcast messages.</p></div></div>
+      </div>
+
+    </div> </div> </div> <div id="incidentModal" class="modal-overlay">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>Report New Incident</h3>
+      <span class="modal-close" onclick="closeModal()">×</span>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>Incident Name / Description</label>
+        <input type="text" id="incName" placeholder="e.g., Structural Collapse" required>
+      </div>
+      
+      <div class="form-group">
+        <label>Location Area</label>
+        <div class="input-with-btn">
+            <input type="text" id="incLoc" placeholder="e.g., Sector 4 Factory District" required>
+            <button type="button" class="btn-gps" id="btnGps" onclick="getLocation(this)">📍 Auto GPS</button>
+        </div>
+        <div id="modalMap"></div>
+        <div style="font-size: 10px; color: var(--muted); text-align: right; margin-top: 2px;">Click the map to drop a pin</div>
+      </div>
+      
+      <div class="form-group">
+        <label>Severity Level</label>
+        <select id="incSev">
+          <option value="critical">Critical (Red)</option>
+          <option value="high">High (Amber)</option>
+          <option value="medium">Medium (Yellow)</option>
+          <option value="low">Low (Green)</option>
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+        <button type="button" class="btn btn-red" onclick="submitIncident()">Submit Report</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── STATE ──
+let mapScale = 1.0;
+let mapOffsetX = 0;
+let mapOffsetY = 0;
+// We store real user GPS coordinates if they click the location button OR click the map
+let userGpsLx = null;
+let userGpsLy = null;
+
+// ── MODAL MAP STATE (Leaflet) ──
+let myModalMap = null;
+let modalMarker = null;
+
+// ── CLOCK ──
+function tick() {
+  const el = document.getElementById('clock');
+  if (el) el.textContent = new Date().toLocaleTimeString('en-IN', { hour12: false });
+}
+setInterval(tick, 1000);
+tick();
+
+// ── INCIDENTS (Fetched from Backend) ──
+let INC = [];
+let baseInc = 0;
+const sevClass = { critical:'tag-red', high:'tag-amber', medium:'tag-dim', low:'tag-green' };
+
+async function fetchIncidents() {
+  try {
+    const response = await fetch('http://localhost:3000/api/incidents');
+    INC = await response.json();
+    baseInc = INC.length;
+    
+    // Update the UI
+    buildIncidentList();
+    buildLiveTable();
+    updateDashboardStats();
+  } catch (error) {
+    console.error("Error fetching incidents:", error);
+  }
+}
+
+function updateDashboardStats() {
+  const statEl = document.getElementById('statInc');
+  const feedEl = document.getElementById('feedCount');
+  const countEl = document.getElementById('livePipelineCount');
+  
+  if(statEl) statEl.textContent = INC.length;
+  if(feedEl) feedEl.textContent = INC.length + ' Active';
+  if(countEl) countEl.textContent = INC.length + ' Total';
+}
+
+// ── BUILD DASHBOARD LIST ──
+function buildIncidentList() {
+  const listEl = document.getElementById('incList');
+  if (!listEl) return;
+  listEl.innerHTML = ''; 
+
+  INC.forEach((inc, i) => {
+    const d = document.createElement('div');
+    d.className = 'inc-item' + (i === 0 ? ' sel' : '');
+    d.innerHTML = `
+      <div class="inc-sev-dot sev-${inc.sev}"></div>
+      <div class="inc-info">
+        <div class="inc-name">${inc.name}</div>
+        <div class="inc-loc">${inc.loc}</div>
+        <div class="inc-time">${inc.ago}</div>
+      </div>
+      <div class="inc-right">
+        <span class="tag ${sevClass[inc.sev]}" style="font-size:9px">${inc.sev}</span>
+      </div>`;
+    d.addEventListener('click', () => {
+      document.querySelectorAll('.inc-item').forEach(x => x.classList.remove('sel'));
+      d.classList.add('sel');
+      const msgEl = document.getElementById('alertmsg');
+      const barEl = document.getElementById('alertbar');
+      if (msgEl) msgEl.textContent = `${inc.name} — ${inc.loc}  ·  AI Severity: ${inc.sev.toUpperCase()}  ·  Reported ${inc.ago}`;
+      if (barEl) barEl.style.display = 'flex';
+    });
+    listEl.appendChild(d);
+  });
+}
+
+// ── BUILD LIVE INCIDENTS TABLE ──
+function buildLiveTable() {
+  const tbody = document.getElementById('liveIncidentsBody');
+  if(!tbody) return;
+  tbody.innerHTML = ''; 
+  
+  INC.forEach((inc) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>
+        <span class="status-dot ${inc.sev === 'critical' ? 'status-active' : ''}" 
+              style="background: var(--${inc.sev === 'medium' ? 'amber' : inc.sev === 'high' ? 'amber' : inc.sev === 'critical' ? 'red' : 'green'});">
+        </span> Active
+      </td>
+      <td style="font-weight: 600;">${inc.name}</td>
+      <td style="color: var(--muted);">${inc.loc}</td>
+      <td><span class="tag ${sevClass[inc.sev]}">${inc.sev.toUpperCase()}</span></td>
+      <td style="font-family: var(--fm); font-size: 11px;">${inc.ago}</td>
+      <td><button class="btn-sm" onclick="this.textContent='Dispatched'; this.style.borderColor='var(--green)'; this.style.color='var(--green)';">Dispatch Unit</button></td>
+    `;
+    tbody.appendChild(tr);
+  });
+  
+  const countEl = document.getElementById('livePipelineCount');
+  if(countEl) countEl.textContent = INC.length + ' Total';
+}
+
+// ── TIMELINE ──
+const TL_HOURS = ['00','02','04','06','08','10','12','14','16','18','20','22'];
+const TL_VALS  = [1,0,2,3,2,4,6,9,8,11,7,4];
+const TL_MAX   = Math.max(...TL_VALS);
+const tlChart  = document.getElementById('tlChart');
+if (tlChart) {
+  TL_HOURS.forEach((h, i) => {
+    const v = TL_VALS[i];
+    const pct = v / TL_MAX;
+    const barH = Math.max(v ? 4 : 1, pct * 52);
+    const col = v > 8 ? 'var(--red)' : v > 5 ? '#e89000' : v > 2 ? '#d4a017' : 'var(--green)';
+    const col2 = v === 0 ? 'var(--dim)' : col;
+    const wrap = document.createElement('div');
+    wrap.className = 'tl-col';
+    wrap.innerHTML = `<div class="tl-bar" style="height:${barH}px;background:${col2};opacity:${v?1:.3}"></div><div class="tl-lbl">${h}h</div>`;
+    tlChart.appendChild(wrap);
+  });
+}
+
+// ── MAP LOGIC (For Dashboard Canvas) ──
+const cv = document.getElementById('mapCanvas');
+const ctx = cv ? cv.getContext('2d') : null;
+let frame = 0;
+let animRunning = false;
+
+function resizeMap() {
+  if (!cv) return;
+  const parent = cv.parentElement;
+  if (!parent) return;
+  const newW = parent.clientWidth;
+  const newH = parent.clientHeight;
+  if (newW > 0 && newH > 0 && (cv.width !== newW || cv.height !== newH)) {
+    cv.width  = newW;
+    cv.height = newH;
+  }
+}
+
+function drawMap() {
+  if (!cv || !ctx) return;
+  resizeMap();
+  const W = cv.width, H = cv.height;
+  if (W === 0 || H === 0) { requestAnimationFrame(drawMap); return; }
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.translate(W/2, H/2);
+  ctx.scale(mapScale, mapScale);
+  ctx.translate(-W/2, -H/2);
+
+  ctx.fillStyle = '#eef3f9'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(180,220,180,.25)'; ctx.beginPath(); ctx.ellipse(W*.6, H*.65, W*.18, H*.14, .3, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = 'rgba(200,230,200,.2)'; ctx.beginPath(); ctx.ellipse(W*.48, H*.70, W*.12, H*.10, -.2, 0, Math.PI*2); ctx.fill();
+
+  ctx.strokeStyle = 'rgba(0,0,0,.05)'; ctx.lineWidth = 1;
+  for (let x = -W; x < W*2; x += 36) { ctx.beginPath(); ctx.moveTo(x,-H); ctx.lineTo(x,H*2); ctx.stroke(); }
+  for (let y = -H; y < H*2; y += 36) { ctx.beginPath(); ctx.moveTo(-W,y); ctx.lineTo(W*2,y); ctx.stroke(); }
+
+  ctx.strokeStyle = 'rgba(0,0,0,.12)'; ctx.lineWidth = 1.5; ctx.setLineDash([]);
+  [[.05,.5,.95,.5],[.5,.05,.5,.95],[.15,.15,.85,.85],[.85,.15,.15,.85]].forEach(([x1,y1,x2,y2]) => {
+    ctx.beginPath(); ctx.moveTo(x1*W,y1*H); ctx.lineTo(x2*W,y2*H); ctx.stroke();
+  });
+
+  ctx.strokeStyle = 'rgba(45,143,224,.4)'; ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(W*.05, H*.32);
+  ctx.bezierCurveTo(W*.25,H*.37, W*.42,H*.26, W*.56,H*.42);
+  ctx.bezierCurveTo(W*.7,H*.56,  W*.82,H*.5,  W*.96,H*.66);
+  ctx.stroke();
+
+  const t = frame / 60;
+  INC.forEach((inc, idx) => {
+    const x = inc.lx * W * .88 + W * .06;
+    const y = inc.ly * H * .82 + H * .07;
+    const col = inc.sev === 'critical' ? '224,48,48' :
+                inc.sev === 'high'     ? '232,144,0' :
+                inc.sev === 'medium'   ? '212,160,23' : '18,169,124';
+
+    if (inc.sev === 'critical') {
+      const pulse = (Math.sin(t * 2.5 + idx) + 1) / 2;
+      ctx.beginPath(); ctx.arc(x, y, 6 + pulse * 13, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${col},${.10 + pulse * .06})`; ctx.fill();
+    }
+    
+    ctx.beginPath(); ctx.arc(x, y, inc.sev === 'critical' ? 5.5 : 4, 0, Math.PI * 2);
+    ctx.fillStyle = `rgb(${col})`; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.5; ctx.stroke();
+  });
+
+  ctx.restore();
+  frame++;
+  requestAnimationFrame(drawMap);
+}
+
+// ── INTERACTIVE KEYS & BUTTONS ──
+document.getElementById('zoomIn').onclick = () => { mapScale += 0.2; };
+document.getElementById('zoomOut').onclick = () => { mapScale = Math.max(0.4, mapScale - 0.2); };
+document.getElementById('zoomReset').onclick = () => { mapScale = 1.0; };
+
+document.querySelectorAll('.sb-item').forEach(item => {
+  item.onclick = () => {
+    document.querySelectorAll('.sb-item').forEach(el => el.classList.remove('active'));
+    item.classList.add('active');
+    
+    const viewName = item.getAttribute('data-view');
+    document.getElementById('topbarTitle').textContent = viewName;
+    
+    document.querySelectorAll('.view-section').forEach(view => {
+      view.classList.remove('active-view');
+    });
+    
+    const viewId = 'view-' + viewName.replace(/\s+/g, '-');
+    const targetView = document.getElementById(viewId);
+    
+    if (targetView) {
+      targetView.classList.add('active-view');
+      if(viewName === "Dashboard") { setTimeout(resizeMap, 50); }
+    }
+  };
+});
+
+document.getElementById('exportBtn').onclick = () => {
+  const headers = "Incident Name,Location,Time Ago,Severity\n";
+  const rows = INC.map(inc => `"${inc.name}","${inc.loc}","${inc.ago}","${inc.sev.toUpperCase()}"`).join("\n");
+  const csvContent = "data:text/csv;charset=utf-8," + headers + rows;
+  const encodedUri = encodeURI(csvContent);
+  const link = document.createElement("a");
+  link.setAttribute("href", encodedUri);
+  link.setAttribute("download", "SERS_Incident_Report.csv");
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+};
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    document.getElementById('alertbar').style.display = 'none';
+    closeModal();
+  }
+  if (e.key === '=' || e.key === '+') mapScale += 0.1;
+  if (e.key === '-' || e.key === '_') mapScale = Math.max(0.4, mapScale - 0.1);
+});
+
+document.getElementById('closeAlertBtn').onclick = function() {
+    this.parentElement.style.display = 'none';
+};
+
+// ── INTERACTIVE MODAL MAP LOGIC (Leaflet + Google Tiles) ──
+function initModalMap() {
+    if(myModalMap) return; 
+    
+    // Centered roughly on Madhya Pradesh
+    myModalMap = L.map('modalMap').setView([22.9734, 78.6569], 6);
+    
+    // Load Google Map styles (Standard Streets)
+    L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+        attribution: 'Map data © Google',
+        maxZoom: 20
+    }).addTo(myModalMap);
+
+    // Listen for user clicks on the map
+    myModalMap.on('click', function(e) {
+        const lat = e.latlng.lat;
+        const lng = e.latlng.lng;
+        
+        // Add or move the red marker
+        if(!modalMarker) {
+            modalMarker = L.marker([lat, lng]).addTo(myModalMap);
+        } else {
+            modalMarker.setLatLng([lat, lng]);
+        }
+        
+        // Fill the input box
+        document.getElementById('incLoc').value = `Map Pin (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+        
+        // Translate the real GPS coordinates to our dashboard's fake canvas grid (0 to 1)
+        userGpsLx = Math.min(Math.max((lng - 74) / 8, 0.1), 0.9);
+        userGpsLy = Math.min(Math.max(1 - ((lat - 21) / 5), 0.1), 0.9);
+    });
+}
+
+// ── GEOLOCATION API (Auto GPS) ──
+function getLocation(btn) {
+  if (!navigator.geolocation) {
+    alert("Geolocation is not supported by your browser.");
+    return;
+  }
+  
+  btn.classList.add('loading');
+  btn.textContent = "Locating...";
+
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      const lat = position.coords.latitude;
+      const lon = position.coords.longitude;
+      
+      document.getElementById('incLoc').value = `GPS Detect (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
+      
+      // Update interactive map to fly to user location
+      if(myModalMap) {
+          myModalMap.setView([lat, lon], 12); // Zoom in closer
+          if(!modalMarker) {
+              modalMarker = L.marker([lat, lon]).addTo(myModalMap);
+          } else {
+              modalMarker.setLatLng([lat, lon]);
+          }
+      }
+
+      // Convert to canvas layout
+      userGpsLx = Math.min(Math.max((lon - 74) / 8, 0.1), 0.9);
+      userGpsLy = Math.min(Math.max(1 - ((lat - 21) / 5), 0.1), 0.9);
+      
+      btn.classList.remove('loading');
+      btn.classList.add('success');
+      btn.textContent = "✓ Location Found";
+      
+      setTimeout(() => {
+          btn.classList.remove('success');
+          btn.innerHTML = "📍 Auto GPS";
+      }, 3000);
+    },
+    (error) => {
+      btn.classList.remove('loading');
+      btn.innerHTML = "📍 Auto GPS";
+      alert("Unable to fetch location. Please pick it on the map manually.");
+    }
+  );
+}
+
+// ── NEW INCIDENT FORM LOGIC (MODAL) ──
+function openModal() {
+  document.getElementById('incidentModal').style.display = 'flex';
+  
+  // Initialize the map if it hasn't been yet
+  if(!myModalMap) {
+      initModalMap();
+  } else {
+      // Force Leaflet to recalculate its size after being unhidden
+      setTimeout(() => { myModalMap.invalidateSize(); }, 100);
+  }
+}
+
+function closeModal() {
+  document.getElementById('incidentModal').style.display = 'none';
+  document.getElementById('incName').value = '';
+  document.getElementById('incLoc').value = '';
+  document.getElementById('incSev').value = 'critical';
+  userGpsLx = null;
+  userGpsLy = null;
+  if(modalMarker) {
+      myModalMap.removeLayer(modalMarker);
+      modalMarker = null;
+  }
+}
+
+async function submitIncident() {
+  let nameVal = document.getElementById('incName').value.trim();
+  let locVal = document.getElementById('incLoc').value.trim();
+  let sevVal = document.getElementById('incSev').value;
+
+  if(!nameVal || !locVal) {
+    alert("Please fill in both the Incident Name and Location (or click the map).");
+    return;
+  }
+
+  const finalLx = userGpsLx !== null ? userGpsLx : (0.3 + (Math.random() * 0.4));
+  const finalLy = userGpsLy !== null ? userGpsLy : (0.3 + (Math.random() * 0.4));
+
+  const newIncData = { 
+    name: nameVal, 
+    loc: locVal, 
+    sev: sevVal, 
+    lx: finalLx, 
+    ly: finalLy 
+  };
+
+  try {
+    // Send data to backend
+    const response = await fetch('http://localhost:3000/api/incidents', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newIncData)
+    });
+
+    if (response.ok) {
+      const savedInc = await response.json();
+      
+      // Update local state
+      INC.unshift(savedInc); 
+      buildIncidentList();
+      buildLiveTable();
+      updateDashboardStats();
+
+      // Trigger Alert Bar (Retaining your original styling logic)
+      const msgEl = document.getElementById('alertmsg');
+      const barEl = document.getElementById('alertbar');
+      if (msgEl) msgEl.textContent = `SYSTEM OVERRIDE: ${savedInc.name} reported at ${savedInc.loc}  ·  Units Dispatched`;
+      
+      if(sevVal === 'critical') {
+          barEl.style.background = 'rgba(224,48,48,.06)';
+          barEl.style.borderBottom = '1px solid rgba(224,48,48,.16)';
+          barEl.querySelector('.alert-tag').style.background = 'var(--red)';
+          barEl.querySelector('.alert-tag').textContent = 'CRITICAL';
+          msgEl.style.color = '#9a1c1c';
+      } else if (sevVal === 'high') {
+          barEl.style.background = 'rgba(217,140,0,.08)';
+          barEl.style.borderBottom = '1px solid rgba(217,140,0,.2)';
+          barEl.querySelector('.alert-tag').style.background = 'var(--amber)';
+          barEl.querySelector('.alert-tag').textContent = 'HIGH';
+          msgEl.style.color = '#b37400';
+      } else if (sevVal === 'medium') {
+          barEl.style.background = 'rgba(0,0,0,.04)';
+          barEl.style.borderBottom = '1px solid rgba(0,0,0,.1)';
+          barEl.querySelector('.alert-tag').style.background = 'var(--muted)';
+          barEl.querySelector('.alert-tag').textContent = 'MEDIUM';
+          msgEl.style.color = 'var(--text)';
+      } else {
+          barEl.style.background = 'rgba(18,169,124,.08)';
+          barEl.style.borderBottom = '1px solid rgba(18,169,124,.2)';
+          barEl.querySelector('.alert-tag').style.background = 'var(--green)';
+          barEl.querySelector('.alert-tag').textContent = 'LOW';
+          msgEl.style.color = '#0e825f';
+      }
+
+      barEl.style.display = 'flex';
+      closeModal();
+    }
+  } catch (error) {
+    console.error("Failed to submit incident:", error);
+    alert("Server error. Could not save incident.");
+  }
+}
+
+// ── ANIMATIONS AND PROGRESS BARS ──
+function animateBars() {
+  document.querySelectorAll('.bar-fill[data-w]').forEach(el => {
+    el.style.width = el.dataset.w;
+  });
+}
+
+function dispatch(btn) {
+  btn.textContent = 'En Route';
+  btn.className = 'disp-btn done';
+  btn.closest('.disp-item').classList.add('en');
+  btn.onclick = null;
+}
+
+const style = document.createElement('style');
+style.innerHTML = `
+  @keyframes flashNew {
+    0% { background-color: var(--red-bg); border-left: 3px solid var(--red); }
+    100% { background-color: transparent; border-left: 0px solid transparent; }
+  }
+`;
+document.head.appendChild(style);
+
+// ── INIT ──
+window.addEventListener('resize', resizeMap);
+function init() {
+  fetchIncidents(); // Fetch data from node.js backend on startup
+  if (cv && ctx) {
+    resizeMap();
+    if (!animRunning) { animRunning = true; requestAnimationFrame(drawMap); }
+  }
+  setTimeout(animateBars, 200);
+}
+if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', init); } 
+else { init(); }
+</script>
+</body>
+</html>
