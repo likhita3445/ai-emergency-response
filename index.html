@@ -877,7 +877,8 @@ const sevClass = { critical:'tag-red', high:'tag-amber', medium:'tag-dim', low:'
 
 async function fetchIncidents() {
   try {
-    const response = await fetch('http://localhost:3000/api/incidents');
+    // Relative URL for Vercel deployment
+    const response = await fetch('/api/incidents');
     INC = await response.json();
     baseInc = INC.length;
     
@@ -1234,8 +1235,8 @@ async function submitIncident() {
   };
 
   try {
-    // Send data to backend
-    const response = await fetch('http://localhost:3000/api/incidents', {
+    // Relative URL for Vercel deployment
+    const response = await fetch('/api/incidents', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(newIncData)
@@ -1316,7 +1317,7 @@ document.head.appendChild(style);
 // ── INIT ──
 window.addEventListener('resize', resizeMap);
 function init() {
-  fetchIncidents(); // Fetch data from node.js backend on startup
+  fetchIncidents(); // Fetch data from backend on startup
   if (cv && ctx) {
     resizeMap();
     if (!animRunning) { animRunning = true; requestAnimationFrame(drawMap); }

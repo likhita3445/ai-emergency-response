@@ -5,9 +5,9 @@ const app = express();
 // Middleware
 app.use(cors()); // Allows your frontend to talk to this backend
 app.use(express.json()); // Allows parsing of JSON data from frontend
-app.use(express.static(__dirname)); // <-- THIS IS THE MISSING LINE
+app.use(express.static(__dirname)); // Serves your static files (like index.html)
 
-// In-Memory Database (Moved from your frontend)
+// In-Memory Database
 let incidents = [
   { id: 1, name:'Highway Pileup',     loc:'NH-47 Bypass',            ago:'1m ago',  sev:'critical', lx:.40, ly:.50 },
   { id: 2, name:'Major Flooding',     loc:'Zone 4 — Indore South',   ago:'2m ago',  sev:'critical', lx:.38, ly:.62 },
@@ -37,8 +37,12 @@ app.post('/api/incidents', (req, res) => {
   res.status(201).json(newIncident);
 });
 
-// Start the server
+// Start the server (Used for local development)
 const PORT = 3000;
 app.listen(PORT, () => {
   console.log(`SERS Backend running at http://localhost:${PORT}`);
 });
+
+// Export the app for Vercel
+// This allows Vercel to "grab" your application and run it as a serverless function.
+module.exports = app;
